@@ -1,0 +1,76 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model LiveSession {
+  id              String   @id @default(cuid())
+  externalRef     String?  // e.g., ritualInstanceId
+  title           String
+  facilitatorName String
+  startPlannedAt  DateTime
+  endPlannedAt    DateTime
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  timelineItems LiveSessionTimelineItem[]
+  agendaSteps   LiveSessionAgendaStep[]
+
+  @@index([externalRef])
+  @@map("live_sessions")
+}
+
+model LiveSessionTimelineItem {
+  id              String   @id @default(cuid())
+  sessionId       String
+  ts              DateTime @default(now())
+  itemType        ItemType // 'note', 'question', 'highlight', 'system'
+  contentMarkdown String   @db.Text
+  metaJson        Json?    // Additional metadata as JSON
+
+  // Relations
+  session LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, ts])
+  @@map("live_session_timeline_items")
+}
+
+enum ItemType {
+  note
+  question
+  highlight
+  system
+}
+
+model LiveSessionAgendaStep {
+  id                        String     @id @default(cuid())
+  sessionId                 String
+  sourcePlaybookId          String?    // Reference to external playbook
+  phaseName                 String
+  stepTitle                 String
+  plannedStartOffsetMinutes Int        // Minutes from session start
+  plannedDurationMinutes    Int
+  status                    StepStatus @default(upcoming)
+  createdAt                 DateTime   @default(now())
+  updatedAt                 DateTime   @updatedAt
+
+  // Relations
+  session LiveSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, plannedStartOffsetMinutes])
+  @@map("live_session_agenda_steps")
+}
+
+enum StepStatus {
+  upcoming
+  active
+  completed
+}
